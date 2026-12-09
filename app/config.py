@@ -20,6 +20,14 @@ STALE_AFTER_DAYS = 90
 DEFAULT_DB_PATH = ROOT / "data" / "private" / "fi.db"
 
 
+def import_key_path() -> Path:
+    """Secret used to hash folio / demat numbers. Lives beside the private data."""
+    override = os.environ.get("FI_IMPORT_KEY_PATH")
+    path = Path(override) if override else ROOT / "data" / "private" / "import_key"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def database_url() -> str:
     url = os.environ.get("FI_DATABASE_URL")
     if url:

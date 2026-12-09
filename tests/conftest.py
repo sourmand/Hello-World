@@ -16,6 +16,13 @@ from app.services.money import parse_rupees
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+@pytest.fixture(autouse=True)
+def _import_key(tmp_path_factory, monkeypatch):
+    """Each test session hashes folio numbers with its own throwaway key."""
+    key = tmp_path_factory.getbasetemp() / "import_key"
+    monkeypatch.setenv("FI_IMPORT_KEY_PATH", str(key))
+
+
 @pytest.fixture
 def session() -> Session:
     engine = make_engine("sqlite://")

@@ -336,21 +336,40 @@ def _check_units(units: object) -> None:
 
 
 def _upsert_snapshot(session: Session, holding: Holding) -> Snapshot:
-    month = month_start(holding.as_of)
+    return record_snapshot(
+        session,
+        holding,
+        as_of=holding.as_of,
+        amount_paise=amount_of(holding),
+        source=holding.source,
+        source_ref=holding.source_ref,
+    )
+
+
+def record_snapshot(
+    session: Session,
+    holding: Holding,
+    *,
+    as_of: date,
+    amount_paise: int,
+    source: Source,
+    source_ref: str,
+) -> Snapshot:
+    """Upsert the snapshot for the month of as_of. A later value already recorded
+    for that month is kept (an older statement never overwrites a newer one)."""
+    month = month_start(as_of)
     snap = session.scalar(
         select(Snapshot).where(Snapshot.holding_id == holding.id, Snapshot.month == month)
     )
     if snap is None:
         snap = Snapshot(month=month)
         holding.snapshots.append(snap)
-    elif snap.as_of > holding.as_of:
-        # Keep the later value already recorded for this month.
+    elif snap.as_of > as_of:
         return snap
-    snap.as_of = holding.as_of
-    snap.source = holding.source
-    snap.source_ref = holding.source_ref
-    for field in _AMOUNT_FIELDS:
-        setattr(snap, field, getattr(holding, field))
+    snap.as_of = as_of
+    snap.source = source
+    snap.source_ref = source_ref
+    _set_amount(snap, holding.account.asset_type.kind, amount_paise)
     session.flush()
     return snap
 
