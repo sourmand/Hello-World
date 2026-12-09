@@ -1,0 +1,50 @@
+{
+  "_note": "Invented data for tests only. No real people, institutions or numbers.",
+  "household": "Demo Household",
+  "members": ["Meera Demo", "Arjun Demo"],
+  "accounts": [
+    {
+      "name": "Everyday savings", "institution": "Example Bank", "asset_type": "savings",
+      "holder": "Meera Demo",
+      "holdings": [{"instrument": "Savings balance", "amount": "4,25,000.50", "as_of": "2026-11-30"}]
+    },
+    {
+      "name": "One-year FD", "institution": "Sample Bank", "asset_type": "fd",
+      "holder": "Arjun Demo",
+      "holdings": [{"instrument": "FD 7.1%", "amount": "5,00,000", "as_of": "2026-11-30"}]
+    },
+    {
+      "name": "MF folio", "institution": "Imaginary AMC", "asset_type": "mutual_fund",
+      "holder": "Meera Demo",
+      "holdings": [
+        {"instrument": "Pretend Nifty Index Fund", "units": "4321.123", "amount": "12,34,567.89", "as_of": "2026-11-28"},
+        {"instrument": "Pretend Short Debt Fund", "amount": "3,00,000", "as_of": "2026-11-28"}
+      ]
+    },
+    {
+      "name": "EPF", "institution": "Provident fund (demo)", "asset_type": "epf_vpf",
+      "holder": "Arjun Demo", "unlock_date": "2048-06-30",
+      "holdings": [{"instrument": "EPF balance", "amount": "18,75,000", "as_of": "2026-10-31"}]
+    },
+    {
+      "name": "PPF", "institution": "Example Post Office", "asset_type": "ppf",
+      "holder": "Meera Demo", "unlock_date": "2031-04-01",
+      "holdings": [{"instrument": "PPF balance", "amount": "6,50,000", "as_of": "2026-03-31"}]
+    },
+    {
+      "name": "Rewards card", "institution": "Sample Bank", "asset_type": "credit_card",
+      "holder": "Arjun Demo",
+      "holdings": [{"instrument": "Card outstanding", "amount": "45,678.90", "as_of": "2026-12-01"}]
+    },
+    {
+      "name": "Car loan", "institution": "Example Bank", "asset_type": "loan",
+      "holder": "Arjun Demo",
+      "holdings": [{"instrument": "Car loan principal", "amount": "6,00,000", "as_of": "2026-12-01"}]
+    },
+    {
+      "name": "Term cover", "institution": "Make-believe Life", "asset_type": "insurance",
+      "holder": "Meera Demo",
+      "holdings": [{"instrument": "Term plan", "amount": "1,00,00,000", "as_of": "2026-04-15"}]
+    }
+  ]
+}
