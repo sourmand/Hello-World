@@ -176,7 +176,9 @@ def build_mf_cas(stmt: MFStatement, password: str) -> bytes:
     p = _Page()
     watermark = "CAMSCASWS" if stmt.issuer == "CAMS" else "KFINCASWS"
     p.c.drawString(330, p.height - 40, "Consolidated Account Statement")
-    p.c.drawString(330, p.height - 52, f"{fmt_date(stmt.period_from)} To {fmt_date(stmt.period_to)}")
+    p.c.drawString(
+        330, p.height - 52, f"{fmt_date(stmt.period_from)} To {fmt_date(stmt.period_to)}"
+    )
     p.c.drawString(330, p.height - 64, watermark)
     p.row([(40, "Email Id: investor@example.invalid", False)], 11)
     p.row([(40, stmt.investor, False)], 11)

@@ -78,7 +78,7 @@ with right:
     st.subheader("By member")
     st.dataframe(_rows(nw.by_member, "Member"), hide_index=True, width="stretch")
 
-with st.expander("Every value behind these numbers"):
+with st.expander("Every value behind these numbers, with its source and as-of date"):
     st.dataframe(
         [
             {

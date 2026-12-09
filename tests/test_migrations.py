@@ -72,7 +72,8 @@ def test_milestone1_database_is_stamped_and_kept(tmp_path):
         )
         conn.execute(
             text(
-                "INSERT INTO account (household_id, holder_member_id, name, institution, asset_type,"
+                "INSERT INTO account (household_id, holder_member_id, name, institution,"
+                " asset_type,"
                 " source, liquidity, is_active, created_at, updated_at) VALUES"
                 " (1, 1, 'A', 'I', 'savings', 'manual', 'liquid', 1, '2026-01-01', '2026-01-01')"
             )

@@ -145,9 +145,7 @@ def demat_statement(period_to: date = date(2026, 11, 30), with_index_folio: bool
                     Equity("INE000D01012", "IMAGINE", "IMAGINE MOTORS LTD", 40, D("845.50")),
                 ],
                 mfs=[DematMF("INF000G01015", "IMAGINARY GOLD ETF", D("1000.000"), D("60.0000"))],
-                bonds=[
-                    Bond("INE000C07015", "DEMO FIN 8.1% NCD", 50, D("1000.00"), D("50250.00"))
-                ],
+                bonds=[Bond("INE000C07015", "DEMO FIN 8.1% NCD", 50, D("1000.00"), D("50250.00"))],
             )
         ],
         folios=folios,

@@ -384,6 +384,14 @@ def test_database_never_holds_full_pan_or_folio(session, household, members):
         for row in session.execute(text(f'SELECT * FROM "{name}"')):
             dump.append(" ".join(str(v) for v in row))
     blob = "\n".join(dump)
-    for secret in (MEERA_PAN_1, MEERA_PAN_2, ARJUN_PAN, "1111111111", "2222222222", "3333333333",
-                   "10000001", MEERA_PAN_1[:5]):
+    for secret in (
+        MEERA_PAN_1,
+        MEERA_PAN_2,
+        ARJUN_PAN,
+        "1111111111",
+        "2222222222",
+        "3333333333",
+        "10000001",
+        MEERA_PAN_1[:5],
+    ):
         assert secret not in blob, f"{secret} found in the database"  # fmt: skip

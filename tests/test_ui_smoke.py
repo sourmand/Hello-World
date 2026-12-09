@@ -15,7 +15,12 @@ from app.services import ledger
 from tests.conftest import load_fixture
 
 UI = Path(__file__).resolve().parent.parent / "app" / "ui"
-PAGES = ["pages/household.py", "pages/accounts.py", "pages/net_worth.py"]
+PAGES = [
+    "pages/household.py",
+    "pages/accounts.py",
+    "pages/net_worth.py",
+    "pages/import_cas.py",
+]
 
 
 @pytest.fixture
@@ -95,3 +100,38 @@ def test_household_and_account_forms_write_to_db(db_url):
         (account,) = ledger.list_accounts(s, household.id)
         assert account.name == "Form Savings"
         assert account.holdings[0].value_paise == 12_345_678
+
+
+def test_import_page_preview_confirm_flow(db_url):
+    """Preview a synthetic CAS, map the unknown second PAN, confirm, and see it in the DB."""
+    from app.importers import importer
+    from app.importers.parsers import CasparserParser
+    from app.models import Holding, Member, MemberPan
+    from tests.fixtures.cas_builder import build_mf_cas
+    from tests.fixtures.cas_data import MEERA_PAN_1, mf_statement
+
+    with _session(db_url) as s:
+        hh = ledger.create_household(s, "UI Household")
+        meera = ledger.add_member(s, hh.id, "Meera Demo")
+        arjun = ledger.add_member(s, hh.id, "Arjun Demo")
+        s.add(MemberPan(member_id=meera.id, pan_last4="234F"))
+        s.add(MemberPan(member_id=arjun.id, pan_last4="678K"))
+        s.commit()
+        pdf = build_mf_cas(mf_statement(), MEERA_PAN_1)
+        preview = importer.preview_pdf(s, hh.id, pdf, MEERA_PAN_1, parser=CasparserParser())
+
+    at = AppTest.from_file(str(UI / "pages/import_cas.py"), default_timeout=30)
+    at.session_state["cas_preview"] = preview
+    at.run()
+    assert not at.exception, at.exception
+    assert "Validation passed" in " ".join(x.value for x in at.success)
+    confirm = next(b for b in at.button if b.label == "Confirm import")
+    assert confirm.disabled  # the second PAN is not mapped yet
+    holder = next(sb for sb in at.selectbox if "876G" in sb.label)
+    holder.set_value(meera.id).run()
+    next(b for b in at.button if b.label == "Confirm import").click().run()
+    assert not at.exception, at.exception
+
+    with _session(db_url) as s:
+        assert s.query(Holding).count() == 5
+        assert s.query(MemberPan).join(Member).filter(Member.name == "Meera Demo").count() == 2

@@ -1,7 +1,8 @@
 """Net worth on a date: assets minus liabilities, split liquid/locked, by type and member.
 
 Each holding contributes its latest monthly snapshot whose as_of is on or before the
-requested date, unless the holding was closed on or before that date. Insurance cover is reported separately and never counted.
+requested date, unless the holding was closed on or before that date. Insurance
+cover is reported separately and never counted.
 Every figure carries the oldest as-of date among the values it sums, and a stale
 flag if any of them is a manual value more than STALE_AFTER_DAYS old.
 """
