@@ -25,7 +25,7 @@ from sqlalchemy import (
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-from app.models.enums import AssetType, CashFlowKind, Liquidity, Source
+from app.models.enums import AssetType, CashFlowKind, Liquidity, Source, StatementKind, TxnType
 
 
 def _utcnow() -> datetime:
@@ -110,6 +110,9 @@ class Account(Base):
     liquidity: Mapped[Liquidity] = mapped_column(_enum(Liquidity, "account_liquidity"))
     unlock_date: Mapped[date | None] = mapped_column(Date)
     notes: Mapped[str | None] = mapped_column(Text)
+    # Imported accounts (folio / demat): keyed by an HMAC of the number, never the number.
+    external_key_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    external_last4: Mapped[str | None] = mapped_column(String(4))
     is_active: Mapped[bool] = mapped_column(default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
@@ -153,6 +156,14 @@ class Holding(Base):
     source_ref: Mapped[str] = mapped_column(String(255))
     liquidity: Mapped[Liquidity | None] = mapped_column(_enum(Liquidity, "holding_liquidity"))
     unlock_date: Mapped[date | None] = mapped_column(Date)
+    isin: Mapped[str | None] = mapped_column(String(12), index=True)
+    # Overrides the account's asset type for net-worth grouping (a demat account
+    # holds stocks, ETFs, bonds and MF units). Its kind must match the account's.
+    asset_type: Mapped[AssetType | None] = mapped_column(_enum(AssetType, "holding_asset_type"))
+    nav: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
+    # Set when a holding is retired (e.g. a manual entry replaced by a CAS import).
+    # Net worth ignores it on and after this date; earlier dates still count it.
+    closed_on: Mapped[date | None] = mapped_column(Date)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow
     )
@@ -161,6 +172,18 @@ class Holding(Base):
     snapshots: Mapped[list[Snapshot]] = relationship(
         back_populates="holding", cascade="all, delete-orphan", order_by="Snapshot.month"
     )
+    transactions: Mapped[list[InstrumentTxn]] = relationship(
+        back_populates="holding",
+        cascade="all, delete-orphan",
+        order_by="(InstrumentTxn.txn_date, InstrumentTxn.seq)",
+    )
+    lots: Mapped[list[Lot]] = relationship(
+        back_populates="holding", cascade="all, delete-orphan", order_by="Lot.seq"
+    )
+
+    @property
+    def effective_asset_type(self) -> AssetType:
+        return self.asset_type or self.account.asset_type
 
 
 class Snapshot(Base):
@@ -211,3 +234,112 @@ class CashFlow(Base):
     source: Mapped[Source] = mapped_column(_enum(Source, "cash_flow_source"))
     source_ref: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class MemberPan(Base):
+    """Last 4 characters of a member's PAN, used to map statement holders.
+
+    The full PAN is never stored. A member may have more than one.
+    """
+
+    __tablename__ = "member_pan"
+    __table_args__ = (
+        UniqueConstraint("member_id", "pan_last4", name="uq_member_pan_member_last4"),
+        CheckConstraint("length(pan_last4) = 4", name="four_chars"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    member_id: Mapped[int] = mapped_column(ForeignKey("member.id", ondelete="CASCADE"))
+    pan_last4: Mapped[str] = mapped_column(String(4))
+
+    member: Mapped[Member] = relationship()
+
+
+class ImportBatch(Base):
+    """One imported statement file. The file itself and its password are never stored."""
+
+    __tablename__ = "import_batch"
+    __table_args__ = (
+        UniqueConstraint("household_id", "file_sha256", name="uq_import_batch_household_file"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
+    kind: Mapped[StatementKind] = mapped_column(_enum(StatementKind, "statement_kind"))
+    issuer: Mapped[str] = mapped_column(String(20))
+    file_sha256: Mapped[str] = mapped_column(String(64))
+    period_from: Mapped[date | None] = mapped_column(Date)
+    period_to: Mapped[date] = mapped_column(Date)
+    printed_total_paise: Mapped[int] = mapped_column(BigInteger)
+    parsed_total_paise: Mapped[int] = mapped_column(BigInteger)
+    accounts_count: Mapped[int] = mapped_column()
+    positions_count: Mapped[int] = mapped_column()
+    txns_added: Mapped[int] = mapped_column()
+    parser: Mapped[str] = mapped_column(String(60))
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
+
+
+class InstrumentTxn(Base):
+    """A transaction on a holding (from a statement). units and amount are signed:
+    positive adds units / money in, negative removes. natural_key makes re-imports no-ops."""
+
+    __tablename__ = "instrument_txn"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    holding_id: Mapped[int] = mapped_column(ForeignKey("holding.id", ondelete="CASCADE"))
+    txn_date: Mapped[date] = mapped_column(Date)
+    seq: Mapped[int] = mapped_column(default=0)  # order within the statement, same day
+    txn_type: Mapped[TxnType] = mapped_column(_enum(TxnType, "txn_type"))
+    description: Mapped[str] = mapped_column(String(255))
+    units: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
+    amount_paise: Mapped[int | None] = mapped_column(BigInteger)
+    nav: Mapped[Decimal | None] = mapped_column(Numeric(18, 6))
+    balance_units: Mapped[Decimal | None] = mapped_column(Numeric(20, 6))
+    import_batch_id: Mapped[int | None] = mapped_column(
+        ForeignKey("import_batch.id", ondelete="SET NULL")
+    )
+    natural_key: Mapped[str] = mapped_column(String(64), unique=True)
+
+    holding: Mapped[Holding] = relationship(back_populates="transactions")
+
+
+class Lot(Base):
+    """A purchase lot, rebuilt from a holding's transactions (FIFO).
+
+    cost_paise is None when the statement does not carry the cost (e.g. an opening
+    balance with no purchase history, or demat shares).
+    """
+
+    __tablename__ = "lot"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    holding_id: Mapped[int] = mapped_column(ForeignKey("holding.id", ondelete="CASCADE"))
+    seq: Mapped[int] = mapped_column()
+    acquired_on: Mapped[date | None] = mapped_column(Date)
+    source_txn_id: Mapped[int | None] = mapped_column(
+        ForeignKey("instrument_txn.id", ondelete="SET NULL")
+    )
+    units: Mapped[Decimal] = mapped_column(Numeric(20, 6))
+    cost_paise: Mapped[int | None] = mapped_column(BigInteger)
+    units_remaining: Mapped[Decimal] = mapped_column(Numeric(20, 6))
+    cost_remaining_paise: Mapped[int | None] = mapped_column(BigInteger)
+
+    holding: Mapped[Holding] = relationship(back_populates="lots")
+    disposals: Mapped[list[LotDisposal]] = relationship(
+        back_populates="lot", cascade="all, delete-orphan", order_by="LotDisposal.id"
+    )
+
+
+class LotDisposal(Base):
+    """Units taken out of a lot by a redemption / switch-out, with their cost."""
+
+    __tablename__ = "lot_disposal"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lot_id: Mapped[int] = mapped_column(ForeignKey("lot.id", ondelete="CASCADE"))
+    txn_id: Mapped[int] = mapped_column(ForeignKey("instrument_txn.id", ondelete="CASCADE"))
+    disposed_on: Mapped[date] = mapped_column(Date)
+    units: Mapped[Decimal] = mapped_column(Numeric(20, 6))
+    cost_paise: Mapped[int | None] = mapped_column(BigInteger)
+
+    lot: Mapped[Lot] = relationship(back_populates="disposals")

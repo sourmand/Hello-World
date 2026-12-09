@@ -97,3 +97,65 @@ ASSET_KIND: dict[AssetType, Kind] = {
 LOCKED_BY_DEFAULT: frozenset[AssetType] = frozenset(
     {AssetType.EPF_VPF, AssetType.PPF, AssetType.NPS}
 )
+
+
+class StatementKind(StrEnum):
+    MF_CAS = "mf_cas"  # CAMS / KFintech folio statement
+    DEMAT_CAS = "demat_cas"  # NSDL / CDSL depository statement
+
+
+class TxnType(StrEnum):
+    """Instrument transaction types (mirrors the CAS vocabulary)."""
+
+    PURCHASE = "purchase"
+    PURCHASE_SIP = "purchase_sip"
+    REDEMPTION = "redemption"
+    SWITCH_IN = "switch_in"
+    SWITCH_IN_MERGER = "switch_in_merger"
+    SWITCH_OUT = "switch_out"
+    SWITCH_OUT_MERGER = "switch_out_merger"
+    DIVIDEND_PAYOUT = "dividend_payout"
+    DIVIDEND_REINVEST = "dividend_reinvest"
+    BONUS = "bonus"
+    GIFT_IN = "gift_in"
+    GIFT_OUT = "gift_out"
+    TRANSMISSION_IN = "transmission_in"
+    TRANSMISSION_OUT = "transmission_out"
+    STAMP_DUTY = "stamp_duty"
+    STT = "stt"
+    TDS = "tds"
+    SEGREGATION = "segregation"
+    REVERSAL = "reversal"
+    MISC = "misc"
+
+    @property
+    def adds_lot(self) -> bool:
+        return self in LOT_OPENING
+
+    @property
+    def consumes_lots(self) -> bool:
+        return self in LOT_CLOSING
+
+
+LOT_OPENING: frozenset[TxnType] = frozenset(
+    {
+        TxnType.PURCHASE,
+        TxnType.PURCHASE_SIP,
+        TxnType.SWITCH_IN,
+        TxnType.SWITCH_IN_MERGER,
+        TxnType.DIVIDEND_REINVEST,
+        TxnType.BONUS,
+        TxnType.GIFT_IN,
+        TxnType.TRANSMISSION_IN,
+        TxnType.SEGREGATION,
+    }
+)
+LOT_CLOSING: frozenset[TxnType] = frozenset(
+    {
+        TxnType.REDEMPTION,
+        TxnType.SWITCH_OUT,
+        TxnType.SWITCH_OUT_MERGER,
+        TxnType.GIFT_OUT,
+        TxnType.TRANSMISSION_OUT,
+    }
+)

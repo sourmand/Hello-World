@@ -1,7 +1,7 @@
 """Net worth on a date: assets minus liabilities, split liquid/locked, by type and member.
 
 Each holding contributes its latest monthly snapshot whose as_of is on or before the
-requested date. Insurance cover is reported separately and never counted.
+requested date, unless the holding was closed on or before that date. Insurance cover is reported separately and never counted.
 Every figure carries the oldest as-of date among the values it sums, and a stale
 flag if any of them is a manual value more than STALE_AFTER_DAYS old.
 """
@@ -13,7 +13,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.config import today_ist
@@ -90,7 +90,11 @@ def _latest_snapshots(session: Session, household_id: int, on: date) -> Iterable
         select(Snapshot)
         .join(Snapshot.holding)
         .join(Holding.account)
-        .where(Account.household_id == household_id, Snapshot.as_of <= on)
+        .where(
+            Account.household_id == household_id,
+            Snapshot.as_of <= on,
+            or_(Holding.closed_on.is_(None), Holding.closed_on > on),
+        )
         .options(
             joinedload(Snapshot.holding).joinedload(Holding.account).joinedload(Account.holder)
         )
@@ -115,7 +119,7 @@ def net_worth(session: Session, household_id: int, as_of: date | None = None) ->
                 institution=account.institution,
                 instrument_name=holding.instrument_name,
                 member_name=account.holder.name,
-                asset_type=account.asset_type,
+                asset_type=holding.effective_asset_type,
                 kind=account.asset_type.kind,
                 liquidity=effective_liquidity(holding, on),
                 amount_paise=amount_of(snap),
