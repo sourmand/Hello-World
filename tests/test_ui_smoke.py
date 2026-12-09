@@ -16,10 +16,10 @@ from tests.conftest import load_fixture
 
 UI = Path(__file__).resolve().parent.parent / "app" / "ui"
 PAGES = [
-    "pages/household.py",
-    "pages/accounts.py",
-    "pages/net_worth.py",
-    "pages/import_cas.py",
+    "views/household.py",
+    "views/accounts.py",
+    "views/net_worth.py",
+    "views/import_cas.py",
 ]
 
 
@@ -62,7 +62,7 @@ def test_entry_point_renders(db_url):
 def test_net_worth_page_shows_demo_figures(db_url):
     with _session(db_url) as s:
         load_fixture(s)
-    at = _run("pages/net_worth.py")
+    at = _run("views/net_worth.py")
     at.date_input[0].set_value(date(2026, 12, 9)).run()
     assert not at.exception
     metrics = {m.label: m.value for m in at.metric}
@@ -75,7 +75,7 @@ def test_net_worth_page_shows_demo_figures(db_url):
 
 
 def test_household_and_account_forms_write_to_db(db_url):
-    at = _run("pages/household.py")
+    at = _run("views/household.py")
     at.text_input[0].input("Form Household")
     at.button[0].click().run()
     assert not at.exception
@@ -85,7 +85,7 @@ def test_household_and_account_forms_write_to_db(db_url):
     next(b for b in at.button if b.label == "Add member").click().run()
     assert not at.exception
 
-    acc = _run("pages/accounts.py")
+    acc = _run("views/accounts.py")
     fields = {t.label: t for t in acc.text_input}
     fields["Account name"].input("Form Savings")
     fields["Institution"].input("Form Bank")
@@ -120,7 +120,7 @@ def test_import_page_preview_confirm_flow(db_url):
         pdf = build_mf_cas(mf_statement(), MEERA_PAN_1)
         preview = importer.preview_pdf(s, hh.id, pdf, MEERA_PAN_1, parser=CasparserParser())
 
-    at = AppTest.from_file(str(UI / "pages/import_cas.py"), default_timeout=30)
+    at = AppTest.from_file(str(UI / "views/import_cas.py"), default_timeout=30)
     at.session_state["cas_preview"] = preview
     at.run()
     assert not at.exception, at.exception

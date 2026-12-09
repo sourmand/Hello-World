@@ -19,7 +19,7 @@ from app.importers.model import ParsedAccount, ParsedPosition, ParsedStatement, 
 from app.models import Account, AssetType, Holding, Source, StatementKind
 from app.services.ledger import amount_of
 
-NAME_MATCH_THRESHOLD = 0.75
+NAME_MATCH_THRESHOLD = 75  # percent name similarity
 _TYPES_BY_KIND = {
     StatementKind.MF_CAS: {AssetType.MUTUAL_FUND},
     StatementKind.DEMAT_CAS: {
@@ -53,7 +53,7 @@ class ManualRef:
 class Match:
     position: PositionRef
     manual: ManualRef
-    score: float  # 1.0 = same ISIN
+    score: int  # percent; 100 = same ISIN
 
     @property
     def difference_paise(self) -> int:
@@ -86,8 +86,14 @@ def find_imported_holding(
     return None
 
 
-def _similarity(a: str, b: str) -> float:
-    return SequenceMatcher(None, normalise_name(a), normalise_name(b)).ratio()
+def _similarity(a: str, b: str) -> int:
+    """Name similarity as a whole percentage (ints keep floats out of app code)."""
+    matcher = SequenceMatcher(None, normalise_name(a), normalise_name(b))
+    size = len(normalise_name(a)) + len(normalise_name(b))
+    if size == 0:
+        return 0
+    matched = sum(block.size for block in matcher.get_matching_blocks())
+    return (200 * matched) // size
 
 
 def reconcile(
@@ -126,7 +132,7 @@ def reconcile(
                 if member_id is not None and h.account.holder_member_id != member_id:
                     continue
                 if pos.isin and h.isin == pos.isin:
-                    score = 1.0
+                    score = 100
                 else:
                     score = _similarity(pos.name, h.instrument_name)
                 if score >= NAME_MATCH_THRESHOLD:
@@ -140,7 +146,7 @@ def reconcile(
             continue
         used_positions.add(pkey)
         used_manual.add(h.id)
-        rec.matched.append(Match(ref, _manual_ref(h), round(score, 2)))
+        rec.matched.append(Match(ref, _manual_ref(h), score))
     rec.new = [r for r in pending if (r.account_index, r.position_index) not in used_positions]
     rec.unmatched_manual = [_manual_ref(h) for h in manual if h.id not in used_manual]
     return rec

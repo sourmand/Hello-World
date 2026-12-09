@@ -335,7 +335,7 @@ def test_reconciliation_report_and_replace(session, household, members):
     rec = prev.reconciliation
     matched = {m.manual.holding_id: m for m in rec.matched}
     assert set(matched) == {by_name.id, by_isin.id}
-    assert matched[by_isin.id].score == 1.0
+    assert matched[by_isin.id].score == 100
     assert [m.holding_id for m in rec.unmatched_manual] == [stray.id]
     assert len(rec.new) == 3
     assert rec.updates == []

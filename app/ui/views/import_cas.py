@@ -147,7 +147,7 @@ with db() as s:
                     "Manual entry": f"{m.manual.name} ({m.manual.member_name})",
                     "Manual value": format_inr(m.manual.value_paise),
                     "Difference": format_inr(m.difference_paise),
-                    "Match": "same ISIN" if m.score == 1.0 else f"name {m.score:.0%}",
+                    "Match": "same ISIN" if m.score == 100 else f"name {m.score}%",
                 }
                 for m in rec.matched
             ],

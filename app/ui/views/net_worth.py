@@ -83,15 +83,15 @@ with st.expander("Every value behind these numbers, with its source and as-of da
         [
             {
                 "Member": ln.member_name,
-                "Account": ln.account_name,
                 "Instrument": ln.instrument_name,
+                "Amount": format_inr(ln.amount_paise, show_paise=True),
+                "As of": fmt_date(ln.as_of),
+                "Source": ln.source.value,
+                "Stale": "⚠" if ln.stale else "",
+                "Account": ln.account_name,
                 "Type": ln.asset_type.label,
                 "Counts as": ln.kind.value,
                 "Liquidity": ln.liquidity.value,
-                "Amount": format_inr(ln.amount_paise, show_paise=True),
-                "As of": fmt_date(ln.as_of),
-                "Stale": "⚠" if ln.stale else "",
-                "Source": ln.source.value,
                 "Source ref": ln.source_ref,
             }
             for ln in nw.lines
