@@ -8,7 +8,15 @@ def main() -> None:
     from streamlit.web import cli
 
     app = Path(__file__).with_name("app.py")
-    sys.argv = ["streamlit", "run", str(app), *sys.argv[1:]]
+    # Keep everything local: no usage stats, listen on localhost only.
+    sys.argv = [
+        "streamlit",
+        "run",
+        str(app),
+        "--browser.gatherUsageStats=false",
+        "--server.address=localhost",
+        *sys.argv[1:],
+    ]
     sys.exit(cli.main())
 
 

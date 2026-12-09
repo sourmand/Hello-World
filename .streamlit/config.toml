@@ -1,0 +1,9 @@
+# Local-first: no usage statistics leave this machine (CLAUDE.md rule 1).
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[server]
+address = "localhost"
