@@ -1,0 +1,23 @@
+# Private financial data: never commit
+data/private/
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+*.egg-info/
+dist/
+build/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
