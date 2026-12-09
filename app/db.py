@@ -1,13 +1,19 @@
-"""Engine and session helpers."""
+"""Engine and session helpers. The schema is managed by Alembic migrations."""
 
 from __future__ import annotations
 
-from sqlalchemy import Engine, create_engine, event
+from pathlib import Path
+
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import Engine, create_engine, event, inspect
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.config import database_url
-from app.models import Base
+from app.config import ROOT, database_url
+
+ALEMBIC_INI = ROOT / "alembic.ini"
+INITIAL_REVISION = "0001"
 
 
 def make_engine(url: str | None = None) -> Engine:
@@ -27,8 +33,25 @@ def make_engine(url: str | None = None) -> Engine:
     return engine
 
 
+def alembic_config(ini: Path = ALEMBIC_INI) -> Config:
+    cfg = Config(str(ini))
+    cfg.set_main_option("script_location", str(ROOT / "migrations"))
+    return cfg
+
+
 def init_db(engine: Engine) -> None:
-    Base.metadata.create_all(engine)
+    """Bring the database to the latest migration.
+
+    A database created by Milestone 1's create_all (tables but no alembic_version)
+    is stamped at the initial revision first, so its data is kept.
+    """
+    with engine.begin() as conn:
+        tables = set(inspect(conn).get_table_names())
+        cfg = alembic_config()
+        cfg.attributes["connection"] = conn
+        if "household" in tables and "alembic_version" not in tables:
+            command.stamp(cfg, INITIAL_REVISION)
+        command.upgrade(cfg, "head")
 
 
 def make_session_factory(engine: Engine) -> sessionmaker[Session]:

@@ -16,6 +16,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    MetaData,
     Numeric,
     String,
     Text,
@@ -51,8 +52,18 @@ _ONE_AMOUNT = (
 )
 
 
+# Stable constraint names, so migrations can drop and alter them on SQLite and Postgres.
+NAMING_CONVENTION = {
+    "ix": "ix_%(column_0_label)s",
+    "uq": "uq_%(table_name)s_%(column_0_name)s",
+    "ck": "ck_%(table_name)s_%(constraint_name)s",
+    "fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s",
+    "pk": "pk_%(table_name)s",
+}
+
+
 class Base(DeclarativeBase):
-    pass
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
 
 
 class Household(Base):
@@ -72,7 +83,7 @@ class Household(Base):
 
 class Member(Base):
     __tablename__ = "member"
-    __table_args__ = (UniqueConstraint("household_id", "name", name="uq_member_name"),)
+    __table_args__ = (UniqueConstraint("household_id", "name", name="uq_member_household_name"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     household_id: Mapped[int] = mapped_column(ForeignKey("household.id", ondelete="CASCADE"))
@@ -86,9 +97,7 @@ class Member(Base):
 class Account(Base):
     __tablename__ = "account"
     __table_args__ = (
-        CheckConstraint(
-            "unlock_date IS NULL OR liquidity = 'locked'", name="ck_account_unlock_needs_locked"
-        ),
+        CheckConstraint("unlock_date IS NULL OR liquidity = 'locked'", name="unlock_needs_locked"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -125,13 +134,11 @@ class Holding(Base):
 
     __tablename__ = "holding"
     __table_args__ = (
-        CheckConstraint(_ONE_AMOUNT, name="ck_holding_one_amount"),
+        CheckConstraint(_ONE_AMOUNT, name="one_amount"),
         CheckConstraint(
-            "cover_amount_paise IS NULL OR cover_amount_paise >= 0", name="ck_holding_cover_pos"
+            "cover_amount_paise IS NULL OR cover_amount_paise >= 0", name="cover_non_negative"
         ),
-        CheckConstraint(
-            "unlock_date IS NULL OR liquidity = 'locked'", name="ck_holding_unlock_needs_locked"
-        ),
+        CheckConstraint("unlock_date IS NULL OR liquidity = 'locked'", name="unlock_needs_locked"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -165,7 +172,7 @@ class Snapshot(Base):
     __tablename__ = "snapshot"
     __table_args__ = (
         UniqueConstraint("holding_id", "month", name="uq_snapshot_holding_month"),
-        CheckConstraint(_ONE_AMOUNT, name="ck_snapshot_one_amount"),
+        CheckConstraint(_ONE_AMOUNT, name="one_amount"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
